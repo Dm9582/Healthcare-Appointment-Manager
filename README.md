@@ -16,7 +16,7 @@ Production-grade multi-portal web application (Patient / Doctor / Admin) with co
 - **Email**: Nodemailer adapter (Ethereal/SMTP/SendGrid via env), `notification_log` with `pending/sent/failed`
 - **Calendar**: Google Calendar API v3 OAuth (stub logs when no creds, booking still succeeds)
 - **LLM**: abstracted `services/llm.ts` (OpenAI-compatible, timeout 10s, retry-once, JSON validation, stub fallback)
-- **Deploy**: Docker + docker-compose, Render/Railway/Vercel free tier
+- **Deploy**: Vercel (frontend + backend serverless), Neon/Supabase Postgres + Upstash Redis free tier
 
 ## Quick Start (Local)
 ```bash
@@ -150,8 +150,8 @@ If LLM fails/timeouts, appointment/notes still saved, `llm_status=failed`, booki
 1. Go to https://console.cloud.google.com → Create project → Enable **Google Calendar API** (APIs & Services → Enable APIs and services → search Calendar → Enable).
 2. APIs & Services → **OAuth consent screen** → User Type External → App name, support email, developer contact → Scopes: `.../auth/calendar` (or `.../auth/calendar.events`).
 3. **Credentials** → Create Credentials → OAuth client ID → Web application.
-   - Authorized JavaScript origins: `http://localhost:5173`, `https://your-frontend.onrender.com`
-   - Authorized redirect URIs: `http://localhost:4000/api/v1/calendar/callback` and prod `https://your-backend.onrender.com/api/v1/calendar/callback`
+   - Authorized JavaScript origins: `http://localhost:5173`, `https://your-frontend.vercel.app`
+   - Authorized redirect URIs: `http://localhost:4000/api/v1/calendar/callback` and prod `https://your-backend.vercel.app/api/v1/calendar/callback`
 4. Copy Client ID/Secret into `.env` as `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`.
 5. Scopes used: `https://www.googleapis.com/auth/calendar` (create/update/delete events).
 6. Flow: patient/doctor hits `GET /api/v1/calendar/auth` → redirect to Google → callback at `GET /api/v1/calendar/callback?code=` → server exchanges code for `access_token` + `refresh_token`, stores encrypted via `GOOGLE_ENCRYPTION_KEY` (base64/AES), uses refresh token for subsequent `googleapis` calls.
@@ -181,12 +181,12 @@ npm test   # if vitest configured
 ```
 See `backend/tests/` for scripts. All handle mock DB.
 
-## Deployment
-```bash
-docker-compose up --build   # needs real Postgres/Redis via docker-compose
-# Or deploy to Render/Railway: set envs (DATABASE_URL Neon, REDIS_URL Upstash), build command `npm install && npx prisma generate && npm run build`, start `node dist/server.js`
-# Frontend: Vercel/Netlify - `npm run build` outputs dist/
-```
+## Deployment (Vercel)
+**Frontend (Vite):**
+1. Import repo into Vercel → Framework: Vite → Root Directory: `frontend` → Build: `npm run build` → Output: `dist` → Deploy. Set `VITE_API_URL` env to backend URL.
+**Backend (Node + Prisma):**
+2. Import same repo as second Vercel project → Root Directory: `backend` → Framework: Other → Build: `npm install && npx prisma generate && npm run build` → Output: `dist` → Env: `DATABASE_URL` (Neon), `JWT_SECRET`, `LLM_API_KEY`, `SMTP_*`, `GOOGLE_*`, `USE_MOCK_DB=false` for prod. Vercel will use `api/index.ts` serverless function (`vercel.json` already configured).
+**Alternative:** Backend can also deploy to Render/Railway with same build/start (`node dist/server.js`). Frontend on Vercel as above.
 ## Demo Walkthrough
 1. Login as patient → search doctors → pick date → see slots (already-booked/leave excluded) → Hold → fill symptom form (e.g., "headache 2 days") → Confirm → see AI urgency (High/Medium/Low) in My Appointments after refresh.
 2. Login as doctor (`dr.smith`) → see appointment with pre-visit summary and suggested questions → submit clinical notes + prescription → visit completes, patient sees post-visit summary.

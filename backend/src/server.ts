@@ -39,18 +39,26 @@ app.use('/api/v1/waiting-list', waitingRoutes);
 app.use(errorHandler);
 
 const port = env.PORT;
-app.listen(port, async ()=>{
-  logger.info(`Server listening on ${port} mockMode=${isMockMode()}`);
-  if (!isMockMode()) {
-    await testDbConnection();
-    try { await getPrisma().$connect(); } catch {}
-  }
-  startJobs();
-  // seed if needed
-  try {
-    const { seedIfNeeded } = await import('./seed');
-    await seedIfNeeded();
-  } catch(e:any){ logger.warn({ err:e.message }, 'Seed check failed'); }
-});
+if (!process.env.VERCEL) {
+  app.listen(port, async ()=>{
+    logger.info(`Server listening on ${port} mockMode=${isMockMode()}`);
+    if (!isMockMode()) {
+      await testDbConnection();
+      try { await getPrisma().$connect(); } catch {}
+    }
+    startJobs();
+    // seed if needed
+    try {
+      const { seedIfNeeded } = await import('./seed');
+      await seedIfNeeded();
+    } catch(e:any){ logger.warn({ err:e.message }, 'Seed check failed'); }
+  });
+} else {
+  // On Vercel, init without listening (serverless)
+  (async()=>{
+    if (!isMockMode()) { try { await getPrisma().$connect(); } catch {} }
+    try { const { seedIfNeeded } = await import('./seed'); await seedIfNeeded(); } catch {}
+  })();
+}
 
 export default app;
