@@ -2,7 +2,6 @@
 
 **🚀 Live Deployment (Vercel):**
 - **Frontend:** https://healthcare-frontend-kohl.vercel.app
-- **Backend:** https://backend-ochre-kappa-80.vercel.app (health: `/health`, api: `/api/v1/health`)
 - **GitHub:** https://github.com/Dm9582/Healthcare-Appointment-Manager
 
 Production-grade multi-portal web application (Patient / Doctor / Admin) with concurrency-safe booking, AI summaries, email & calendar integrations, and background jobs.
